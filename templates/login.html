@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% if register %}Create account{% else %}Sign in{% endif %} — finance-pro</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <style>
+    body { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: var(--bg-page); }
+    .auth-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 2.5rem 2rem; width: 100%; max-width: 400px; }
+    .auth-logo { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.03em; margin-bottom: 0.25rem; color: var(--text-primary); }
+    .auth-logo span { color: var(--accent); }
+    .auth-subtitle { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 2rem; }
+    .tab-row { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 1.75rem; }
+    .tab-btn { flex: 1; padding: 0.6rem 0; font-size: 0.875rem; font-weight: 500; background: none; border: none; cursor: pointer; color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .15s, border-color .15s; }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .form-group { margin-bottom: 1rem; }
+    label { display: block; font-size: 0.8rem; font-weight: 500; margin-bottom: 0.3rem; color: var(--text-secondary); }
+    input[type="text"], input[type="email"], input[type="password"] {
+      width: 100%; padding: 0.6rem 0.8rem; font-size: 0.9rem;
+      border: 1px solid var(--border); border-radius: 8px; background: var(--bg-input);
+      color: var(--text-primary); outline: none; transition: border-color .15s;
+    }
+    input:focus { border-color: var(--accent); }
+    .btn-primary { width: 100%; padding: 0.65rem; font-size: 0.9rem; font-weight: 600; background: var(--accent); color: #fff; border: none; border-radius: 8px; cursor: pointer; margin-top: 0.5rem; transition: opacity .15s; }
+    .btn-primary:hover { opacity: 0.88; }
+    .remember-row { display: flex; align-items: center; gap: 0.5rem; margin: 0.75rem 0; font-size: 0.82rem; color: var(--text-muted); }
+    .alerts { margin-bottom: 1rem; }
+    .alert { padding: 0.6rem 0.8rem; border-radius: 8px; font-size: 0.82rem; margin-bottom: 0.4rem; }
+    .alert-error { background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5; }
+    .alert-success { background: #f0fdf4; color: #15803d; border: 1px solid #86efac; }
+    .panel { display: none; } .panel.active { display: block; }
+  </style>
+</head>
+<body>
+<div class="auth-card">
+  <div class="auth-logo">finance<span>pro</span></div>
+  <div class="auth-subtitle">Small business finance management</div>
+
+  <div class="tab-row">
+    <button class="tab-btn {% if not register %}active{% endif %}" onclick="switchTab('login')">Sign in</button>
+    <button class="tab-btn {% if register %}active{% endif %}" onclick="switchTab('register')">Create account</button>
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="alerts">
+        {% for cat, msg in messages %}
+          <div class="alert alert-{{ cat }}">{{ msg }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <!-- Login panel -->
+  <div class="panel {% if not register %}active{% endif %}" id="panel-login">
+    <form method="POST" action="{{ url_for('auth.login_post') }}">
+      <div class="form-group">
+        <label for="login-email">Email</label>
+        <input type="email" id="login-email" name="email" required autocomplete="email" placeholder="you@company.com" />
+      </div>
+      <div class="form-group">
+        <label for="login-password">Password</label>
+        <input type="password" id="login-password" name="password" required autocomplete="current-password" placeholder="••••••••" />
+      </div>
+      <label class="remember-row">
+        <input type="checkbox" name="remember" /> Remember me for 30 days
+      </label>
+      <button type="submit" class="btn-primary">Sign in</button>
+    </form>
+  </div>
+
+  <!-- Register panel -->
+  <div class="panel {% if register %}active{% endif %}" id="panel-register">
+    <form method="POST" action="{{ url_for('auth.register_post') }}">
+      <div class="form-group">
+        <label for="reg-name">Full name</label>
+        <input type="text" id="reg-name" name="name" required placeholder="Jane Smith" />
+      </div>
+      <div class="form-group">
+        <label for="reg-email">Work email</label>
+        <input type="email" id="reg-email" name="email" required placeholder="jane@company.com" />
+      </div>
+      <div class="form-group">
+        <label for="reg-password">Password <small style="font-weight:400;color:var(--text-muted)">(min 8 characters)</small></label>
+        <input type="password" id="reg-password" name="password" required minlength="8" placeholder="••••••••" />
+      </div>
+      <div class="form-group">
+        <label for="reg-confirm">Confirm password</label>
+        <input type="password" id="reg-confirm" name="confirm_password" required placeholder="••••••••" />
+      </div>
+      <button type="submit" class="btn-primary">Create account</button>
+    </form>
+  </div>
+</div>
+
+<script>
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', (i===0&&tab==='login')||(i===1&&tab==='register')));
+    document.getElementById('panel-login').classList.toggle('active', tab==='login');
+    document.getElementById('panel-register').classList.toggle('active', tab==='register');
+  }
+</script>
+</body>
+</html>

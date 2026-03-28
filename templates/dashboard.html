@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — finance-pro</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- Sidebar -->
+<aside class="sidebar">
+  <div class="sidebar-logo">finance<span>pro</span></div>
+  <nav class="sidebar-nav">
+    <a href="#" class="nav-item active" data-section="overview">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      Overview
+    </a>
+    <a href="#" class="nav-item" data-section="transactions">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+      Transactions
+    </a>
+    <a href="#" class="nav-item" data-section="invoices">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      Invoices
+    </a>
+    <a href="#" class="nav-item" data-section="budgets">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      Budgets
+    </a>
+    <a href="#" class="nav-item" data-section="goals">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Goals
+    </a>
+  </nav>
+  <form method="POST" action="{{ url_for('auth.logout') }}" class="sidebar-footer">
+    <button type="submit" class="btn-logout">Sign out</button>
+  </form>
+</aside>
+
+<!-- Main content -->
+<main class="main-content">
+
+  <!-- OVERVIEW -->
+  <section id="section-overview" class="section active">
+    <div class="page-header">
+      <div>
+        <h1>Good morning, {{ user.name.split()[0] }}</h1>
+        <p class="page-subtitle" id="current-month">—</p>
+      </div>
+    </div>
+
+    <div class="metric-grid" id="summary-cards">
+      <div class="metric-card">
+        <div class="metric-label">Income</div>
+        <div class="metric-value green" id="m-income">—</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Expenses</div>
+        <div class="metric-value red" id="m-expenses">—</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Net</div>
+        <div class="metric-value" id="m-net">—</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Open invoices</div>
+        <div class="metric-value" id="m-invoices">—</div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="card-header">Cash flow — last 6 months</div>
+      <canvas id="cashflow-chart" height="260"></canvas>
+    </div>
+
+    <div class="card" id="goals-overview" style="margin-top:16px">
+      <div class="card-header">Financial goals</div>
+      <div id="goals-list"><p class="empty-state">No goals yet.</p></div>
+    </div>
+  </section>
+
+  <!-- TRANSACTIONS -->
+  <section id="section-transactions" class="section">
+    <div class="page-header">
+      <h1>Transactions</h1>
+      <button class="btn-primary" onclick="openModal('modal-add-txn')">+ Add transaction</button>
+    </div>
+    <div class="filter-row">
+      <select id="filter-type" onchange="loadTransactions()">
+        <option value="">All types</option>
+        <option value="income">Income</option>
+        <option value="expense">Expense</option>
+      </select>
+      <input type="date" id="filter-from" onchange="loadTransactions()" placeholder="From" />
+      <input type="date" id="filter-to" onchange="loadTransactions()" placeholder="To" />
+    </div>
+    <div class="card">
+      <table class="data-table" id="txn-table">
+        <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th>Amount</th><th></th></tr></thead>
+        <tbody id="txn-tbody"><tr><td colspan="6" class="empty-state">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- INVOICES -->
+  <section id="section-invoices" class="section">
+    <div class="page-header">
+      <h1>Invoices</h1>
+      <button class="btn-primary" onclick="openModal('modal-add-invoice')">+ New invoice</button>
+    </div>
+    <div class="filter-row">
+      <select id="filter-inv-status" onchange="loadInvoices()">
+        <option value="">All statuses</option>
+        <option value="draft">Draft</option>
+        <option value="sent">Sent</option>
+        <option value="paid">Paid</option>
+        <option value="overdue">Overdue</option>
+      </select>
+    </div>
+    <div class="card">
+      <table class="data-table">
+        <thead><tr><th>Invoice #</th><th>Client</th><th>Issue date</th><th>Due date</th><th>Status</th><th>Total</th><th></th></tr></thead>
+        <tbody id="inv-tbody"><tr><td colspan="7" class="empty-state">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- BUDGETS -->
+  <section id="section-budgets" class="section">
+    <div class="page-header">
+      <h1>Budgets</h1>
+      <button class="btn-primary" onclick="openModal('modal-set-budget')">+ Set budget</button>
+    </div>
+    <div id="budgets-list" class="budget-grid"><p class="empty-state">No budgets set for this month.</p></div>
+  </section>
+
+  <!-- GOALS -->
+  <section id="section-goals" class="section">
+    <div class="page-header">
+      <h1>Financial goals</h1>
+      <button class="btn-primary" onclick="openModal('modal-add-goal')">+ Add goal</button>
+    </div>
+    <div id="goals-full-list" class="goal-grid"><p class="empty-state">No goals yet.</p></div>
+  </section>
+
+</main>
+
+<!-- ======= Modals ======= -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeAllModals()"></div>
+
+<!-- Add Transaction -->
+<div class="modal" id="modal-add-txn">
+  <div class="modal-header"><span>Add transaction</span><button onclick="closeAllModals()">✕</button></div>
+  <div class="form-group"><label>Type</label>
+    <select id="txn-type"><option value="expense">Expense</option><option value="income">Income</option></select>
+  </div>
+  <div class="form-group"><label>Amount (₹)</label><input type="number" id="txn-amount" min="0.01" step="0.01" placeholder="0.00" /></div>
+  <div class="form-group"><label>Date</label><input type="date" id="txn-date" /></div>
+  <div class="form-group"><label>Description</label><input type="text" id="txn-desc" placeholder="Optional" /></div>
+  <div class="form-group"><label>Category</label><select id="txn-cat"><option value="">Select…</option></select></div>
+  <button class="btn-primary" onclick="submitTransaction()">Save transaction</button>
+</div>
+
+<!-- Add Invoice -->
+<div class="modal" id="modal-add-invoice">
+  <div class="modal-header"><span>New invoice</span><button onclick="closeAllModals()">✕</button></div>
+  <div class="form-group"><label>Client name</label><input type="text" id="inv-client" placeholder="Acme Corp" /></div>
+  <div class="form-group"><label>Issue date</label><input type="date" id="inv-issue" /></div>
+  <div class="form-group"><label>Due date</label><input type="date" id="inv-due" /></div>
+  <div class="form-group"><label>Notes</label><textarea id="inv-notes" rows="2" placeholder="Payment terms, etc."></textarea></div>
+  <div class="card" style="margin-bottom:12px">
+    <div class="card-header" style="margin-bottom:8px">Line items</div>
+    <div id="line-items-container"></div>
+    <button class="btn-secondary" onclick="addLineItem()">+ Add item</button>
+  </div>
+  <button class="btn-primary" onclick="submitInvoice()">Create invoice</button>
+</div>
+
+<!-- Set Budget -->
+<div class="modal" id="modal-set-budget">
+  <div class="modal-header"><span>Set budget</span><button onclick="closeAllModals()">✕</button></div>
+  <div class="form-group"><label>Category</label><select id="budget-cat"></select></div>
+  <div class="form-group"><label>Month</label><input type="month" id="budget-month" /></div>
+  <div class="form-group"><label>Limit (₹)</label><input type="number" id="budget-limit" min="0" step="0.01" /></div>
+  <button class="btn-primary" onclick="submitBudget()">Save budget</button>
+</div>
+
+<!-- Add Goal -->
+<div class="modal" id="modal-add-goal">
+  <div class="modal-header"><span>New goal</span><button onclick="closeAllModals()">✕</button></div>
+  <div class="form-group"><label>Goal name</label><input type="text" id="goal-name" placeholder="Emergency fund" /></div>
+  <div class="form-group"><label>Target amount (₹)</label><input type="number" id="goal-target" min="0" step="0.01" /></div>
+  <div class="form-group"><label>Current amount (₹)</label><input type="number" id="goal-current" min="0" step="0.01" value="0" /></div>
+  <div class="form-group"><label>Target date <small>(optional)</small></label><input type="date" id="goal-date" /></div>
+  <button class="btn-primary" onclick="submitGoal()">Save goal</button>
+</div>
+
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+// --- Nav ---
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', e => {
+    e.preventDefault();
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    item.classList.add('active');
+    const sec = document.getElementById('section-' + item.dataset.section);
+    if (sec) sec.classList.add('active');
+    if (item.dataset.section === 'transactions') loadTransactions();
+    if (item.dataset.section === 'invoices') loadInvoices();
+    if (item.dataset.section === 'budgets') loadBudgets();
+    if (item.dataset.section === 'goals') loadGoalsFull();
+  });
+});
+
+// --- Modals ---
+function openModal(id) {
+  document.getElementById('modal-overlay').style.display = 'block';
+  document.getElementById(id).classList.add('open');
+}
+function closeAllModals() {
+  document.getElementById('modal-overlay').style.display = 'none';
+  document.querySelectorAll('.modal').forEach(m => m.classList.remove('open'));
+}
+
+// --- Formatting ---
+const fmt = n => '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const statusBadge = s => `<span class="badge badge-${s}">${s}</span>`;
+
+// --- Summary ---
+async function loadSummary() {
+  const res = await fetch('/api/summary');
+  const d = await res.json();
+  document.getElementById('current-month').textContent = d.month;
+  document.getElementById('m-income').textContent = fmt(d.income);
+  document.getElementById('m-expenses').textContent = fmt(d.expenses);
+  const net = document.getElementById('m-net');
+  net.textContent = fmt(d.net);
+  net.className = 'metric-value ' + (d.net >= 0 ? 'green' : 'red');
+  document.getElementById('m-invoices').textContent = d.outstanding_invoices;
+  renderGoalsOverview(d.goals);
+}
+
+function renderGoalsOverview(goals) {
+  const el = document.getElementById('goals-list');
+  if (!goals.length) { el.innerHTML = '<p class="empty-state">No goals yet.</p>'; return; }
+  el.innerHTML = goals.map(g => `
+    <div class="goal-row">
+      <div class="goal-info"><span class="goal-name">${g.name}</span><span class="goal-amounts">${fmt(g.current_amount)} / ${fmt(g.target_amount)}</span></div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${g.progress_pct}%"></div></div>
+      <div class="goal-pct">${g.progress_pct}%</div>
+    </div>`).join('');
+}
+
+// --- Categories (for selects) ---
+let categories = [];
+async function loadCategories() {
+  const res = await fetch('/api/categories');
+  categories = await res.json();
+  const catSel = document.getElementById('txn-cat');
+  const budgetSel = document.getElementById('budget-cat');
+  catSel.innerHTML = '<option value="">Select…</option>' + categories.map(c => `<option value="${c.id}">${c.name} (${c.type})</option>`).join('');
+  budgetSel.innerHTML = categories.filter(c=>c.type==='expense').map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+}
+
+// --- Transactions ---
+async function loadTransactions() {
+  const type = document.getElementById('filter-type').value;
+  const from = document.getElementById('filter-from').value;
+  const to = document.getElementById('filter-to').value;
+  let url = `/api/transactions?per_page=50&type=${type}&from=${from}&to=${to}`;
+  const res = await fetch(url);
+  const d = await res.json();
+  const tbody = document.getElementById('txn-tbody');
+  if (!d.items.length) { tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No transactions found.</td></tr>'; return; }
+  tbody.innerHTML = d.items.map(t => `
+    <tr>
+      <td>${t.date}</td>
+      <td>${t.description || '—'}</td>
+      <td>${t.category ? t.category.name : '—'}</td>
+      <td>${statusBadge(t.type)}</td>
+      <td class="${t.type === 'income' ? 'green' : 'red'}">${fmt(t.amount)}</td>
+      <td><button class="btn-icon" onclick="deleteTransaction(${t.id})">✕</button></td>
+    </tr>`).join('');
+}
+
+async function submitTransaction() {
+  const body = {
+    amount: document.getElementById('txn-amount').value,
+    type: document.getElementById('txn-type').value,
+    description: document.getElementById('txn-desc').value,
+    date: document.getElementById('txn-date').value,
+    category_id: document.getElementById('txn-cat').value,
+  };
+  await fetch('/api/transactions', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  closeAllModals();
+  loadTransactions();
+  loadSummary();
+}
+
+async function deleteTransaction(id) {
+  if (!confirm('Delete this transaction?')) return;
+  await fetch(`/api/transactions/${id}`, { method: 'DELETE' });
+  loadTransactions();
+  loadSummary();
+}
+
+// --- Invoices ---
+async function loadInvoices() {
+  const status = document.getElementById('filter-inv-status').value;
+  const res = await fetch('/api/invoices?status=' + status);
+  const invoices = await res.json();
+  const tbody = document.getElementById('inv-tbody');
+  if (!invoices.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No invoices.</td></tr>'; return; }
+  tbody.innerHTML = invoices.map(i => `
+    <tr>
+      <td>${i.invoice_number}</td>
+      <td>${i.client ? i.client.name : '—'}</td>
+      <td>${i.issue_date}</td>
+      <td>${i.due_date || '—'}</td>
+      <td>${statusBadge(i.status)}</td>
+      <td>${fmt(i.total)}</td>
+      <td>
+        <select onchange="updateInvoiceStatus(${i.id}, this.value)">
+          ${['draft','sent','paid','overdue'].map(s=>`<option ${s===i.status?'selected':''}>${s}</option>`).join('')}
+        </select>
+      </td>
+    </tr>`).join('');
+}
+
+let lineItemCount = 0;
+function addLineItem() {
+  lineItemCount++;
+  const n = lineItemCount;
+  const div = document.createElement('div');
+  div.className = 'line-item-row';
+  div.id = `li-${n}`;
+  div.innerHTML = `
+    <input type="text" placeholder="Description" id="li-desc-${n}" />
+    <input type="number" placeholder="Qty" id="li-qty-${n}" value="1" min="0.01" step="0.01" style="width:60px" />
+    <input type="number" placeholder="Unit price" id="li-price-${n}" min="0" step="0.01" />
+    <button class="btn-icon" onclick="document.getElementById('li-${n}').remove()">✕</button>`;
+  document.getElementById('line-items-container').appendChild(div);
+}
+
+async function submitInvoice() {
+  const lineItems = [];
+  document.querySelectorAll('[id^="li-desc-"]').forEach(el => {
+    const n = el.id.replace('li-desc-','');
+    lineItems.push({ description: el.value, quantity: document.getElementById(`li-qty-${n}`).value, unit_price: document.getElementById(`li-price-${n}`).value });
+  });
+  const body = {
+    issue_date: document.getElementById('inv-issue').value,
+    due_date: document.getElementById('inv-due').value,
+    notes: document.getElementById('inv-notes').value,
+    line_items: lineItems,
+  };
+  await fetch('/api/invoices', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  closeAllModals();
+  loadInvoices();
+}
+
+async function updateInvoiceStatus(id, status) {
+  await fetch(`/api/invoices/${id}/status`, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({status}) });
+}
+
+// --- Budgets ---
+async function loadBudgets() {
+  const res = await fetch('/api/budgets');
+  const budgets = await res.json();
+  const el = document.getElementById('budgets-list');
+  if (!budgets.length) { el.innerHTML = '<p class="empty-state">No budgets set for this month.</p>'; return; }
+  el.innerHTML = budgets.map(b => {
+    const pct = Math.min(100, b.limit_amount > 0 ? (b.actual / b.limit_amount * 100) : 0).toFixed(0);
+    const cls = pct >= 90 ? 'red' : pct >= 70 ? 'amber' : 'green';
+    return `<div class="budget-card">
+      <div class="budget-header"><span>${b.category.name}</span><span class="budget-pct ${cls}">${pct}%</span></div>
+      <div class="progress-bar"><div class="progress-fill ${cls}" style="width:${pct}%"></div></div>
+      <div class="budget-amounts">${fmt(b.actual)} spent of ${fmt(b.limit_amount)}</div>
+    </div>`;
+  }).join('');
+}
+
+async function submitBudget() {
+  const body = {
+    category_id: document.getElementById('budget-cat').value,
+    limit_amount: document.getElementById('budget-limit').value,
+    month: document.getElementById('budget-month').value + '-01',
+  };
+  await fetch('/api/budgets', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  closeAllModals();
+  loadBudgets();
+}
+
+// --- Goals ---
+async function loadGoalsFull() {
+  const res = await fetch('/api/goals');
+  const goals = await res.json();
+  const el = document.getElementById('goals-full-list');
+  if (!goals.length) { el.innerHTML = '<p class="empty-state">No goals yet.</p>'; return; }
+  el.innerHTML = goals.map(g => `
+    <div class="goal-card">
+      <div class="goal-card-header"><strong>${g.name}</strong><button class="btn-icon" onclick="deleteGoal(${g.id})">✕</button></div>
+      <div class="progress-bar" style="margin:10px 0"><div class="progress-fill" style="width:${g.progress_pct}%"></div></div>
+      <div class="goal-amounts">${fmt(g.current_amount)} of ${fmt(g.target_amount)} — ${g.progress_pct}%</div>
+      ${g.target_date ? `<div class="goal-date">Target: ${g.target_date}</div>` : ''}
+      <div style="display:flex;gap:6px;margin-top:10px">
+        <input type="number" placeholder="Update amount" id="goal-update-${g.id}" style="flex:1" />
+        <button class="btn-secondary" onclick="updateGoalAmount(${g.id})">Update</button>
+      </div>
+    </div>`).join('');
+}
+
+async function submitGoal() {
+  const body = {
+    name: document.getElementById('goal-name').value,
+    target_amount: document.getElementById('goal-target').value,
+    current_amount: document.getElementById('goal-current').value,
+    target_date: document.getElementById('goal-date').value || null,
+  };
+  await fetch('/api/goals', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  closeAllModals();
+  loadGoalsFull();
+  loadSummary();
+}
+
+async function updateGoalAmount(id) {
+  const val = document.getElementById(`goal-update-${id}`).value;
+  await fetch(`/api/goals/${id}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({current_amount: val}) });
+  loadGoalsFull();
+  loadSummary();
+}
+
+async function deleteGoal(id) {
+  if (!confirm('Delete this goal?')) return;
+  await fetch(`/api/goals/${id}`, { method:'DELETE' });
+  loadGoalsFull();
+  loadSummary();
+}
+
+// --- Init ---
+const today = new Date().toISOString().split('T')[0];
+document.getElementById('txn-date').value = today;
+document.getElementById('inv-issue').value = today;
+document.getElementById('budget-month').value = today.slice(0, 7);
+loadSummary();
+loadCategories();
+initCashflowChart();
+</script>
+</body>
+</html>
